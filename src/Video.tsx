@@ -2,6 +2,7 @@ import React from "react";
 import { AbsoluteFill } from "remotion";
 import type { VideoProps } from "./Root";
 import { Captions } from "./overlay/Captions";
+import { Grade } from "./overlay/Grade";
 import { SoundDesign } from "./overlay/SoundDesign";
 import { Scene1Meter } from "./scenes/Scene1Meter";
 import { Scene2Seats } from "./scenes/Scene2Seats";
@@ -18,14 +19,13 @@ export const Video: React.FC<VideoProps> = ({ timeline }) => {
   const time = useTime();
   const index = timeline.scenes.findIndex((s) => time >= s.start && time < s.end);
   const Scene = SCENES[index === -1 ? SCENES.length - 1 : index];
-
-  // Short dip to black at each scene change.
   const dip = Math.max(0, ...timeline.scenes.slice(1).map((s) => 1 - Math.abs(time - s.start) / 0.18));
 
   return (
     <AbsoluteFill style={{ backgroundColor: COLORS.obsidian }}>
-      <Scene timeline={timeline} />
-      <AbsoluteFill style={{ background: "radial-gradient(ellipse at 50% 45%, transparent 55%, rgba(0,0,0,0.6) 100%)" }} />
+      <Grade timeline={timeline}>
+        <Scene timeline={timeline} />
+      </Grade>
       <AbsoluteFill style={{ backgroundColor: COLORS.obsidian, opacity: dip }} />
       <Captions timeline={timeline} />
       <SoundDesign timeline={timeline} />

@@ -12,10 +12,13 @@ import { getLine, getSpan, SceneProps } from "./shared";
 
 const Plinth: React.FC<{ x: number; y: number }> = ({ x, y }) => (
   <group position={[x, y, 0]}>
-    <RoundedBox args={[1.45, 0.8, 0.9]} radius={0.06} position={[0, 0.4, 0]} material={MAT.floor} castShadow receiveShadow />
-    <mesh position={[0, 0.81, 0]} material={MAT.brass}>
-      <boxGeometry args={[1.35, 0.025, 0.8]} />
+    <RoundedBox args={[1.55, 0.1, 1]} radius={0.03} position={[0, 0.05, 0]} material={MAT.steel} castShadow receiveShadow />
+    <RoundedBox args={[1.4, 0.64, 0.86]} radius={0.05} position={[0, 0.42, 0]} material={MAT.floor} castShadow receiveShadow />
+    <mesh position={[0, 0.42, 0.437]}>
+      <boxGeometry args={[1.1, 0.025, 0.01]} />
+      <meshBasicMaterial color="#FF7A35" toneMapped={false} />
     </mesh>
+    <RoundedBox args={[1.5, 0.08, 0.95]} radius={0.025} position={[0, 0.77, 0]} material={MAT.brass} castShadow />
   </group>
 );
 
