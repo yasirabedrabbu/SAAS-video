@@ -1,3 +1,8 @@
-node_modules
-out
+node_modules/
+out/
+chunks/
+public/sfx/
+.env
 .DS_Store
+Thumbs.db
+*.log
