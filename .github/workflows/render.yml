@@ -1,6 +1,21 @@
 name: Render video
+
 on:
   workflow_dispatch:
+    inputs:
+      mode:
+        description: Render quality
+        type: choice
+        options: [draft, standard, master]
+        default: draft
+
+concurrency:
+  group: render-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  REMOTION_FPS: ${{ inputs.mode == 'master' && '120' || inputs.mode == 'standard' && '60' || '30' }}
+  SCALE: ${{ inputs.mode == 'draft' && '0.5' || '1' }}
 
 jobs:
   plan:
@@ -8,10 +23,10 @@ jobs:
     outputs:
       matrix: ${{ steps.plan.outputs.matrix }}
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with: { node-version: 22, cache: npm }
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with: { node-version: 24, cache: npm }
+      - uses: actions/setup-python@v6
         with: { python-version: "3.11" }
       - run: npm ci
       - run: npm run typecheck
@@ -21,11 +36,10 @@ jobs:
             pip install faster-whisper
             python scripts/align.py
           fi
-      - run: npm run sfx
       - run: npx remotion browser ensure
       - id: plan
         run: node scripts/plan.mjs
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: timing
           path: public/audio/timing.json
@@ -38,18 +52,19 @@ jobs:
       fail-fast: false
       matrix: ${{ fromJSON(needs.plan.outputs.matrix) }}
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with: { node-version: 22, cache: npm }
-      - uses: actions/download-artifact@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with: { node-version: 24, cache: npm }
+      - uses: actions/download-artifact@v8
         with: { name: timing, path: public/audio }
       - run: npm ci
       - run: npm run sfx
       - run: npx remotion browser ensure
       - run: >
           npx remotion render src/index.ts SecondMeter out/chunk-${{ matrix.id }}.mp4
-          --frames=${{ matrix.frames }} --muted --gl=swangle --concurrency=2
-      - uses: actions/upload-artifact@v4
+          --frames=${{ matrix.frames }} --scale=$SCALE --muted --gl=swangle
+          --concurrency=100% --jpeg-quality=90 --x264-preset=veryfast --crf=18
+      - uses: actions/upload-artifact@v7
         with:
           name: chunk-${{ matrix.id }}
           path: out/chunk-${{ matrix.id }}.mp4
@@ -59,26 +74,25 @@ jobs:
     needs: render
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with: { node-version: 22, cache: npm }
-      - uses: actions/download-artifact@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with: { node-version: 24, cache: npm }
+      - uses: actions/download-artifact@v8
         with: { name: timing, path: public/audio }
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with: { pattern: chunk-*, path: chunks, merge-multiple: true }
       - run: npm ci
       - run: npm run sfx
       - run: npx remotion browser ensure
       - run: npx remotion render src/index.ts SecondMeter out/audio.wav --gl=swangle
-      - name: Join and export
+      - name: Join chunks
         run: |
-          sudo apt-get update && sudo apt-get install -y ffmpeg
+          command -v ffmpeg || (sudo apt-get update && sudo apt-get install -y ffmpeg)
           for f in $(ls chunks/*.mp4 | sort); do echo "file '$PWD/$f'"; done > list.txt
           ffmpeg -f concat -safe 0 -i list.txt -i out/audio.wav -map 0:v -map 1:a \
-            -c:v copy -c:a aac -b:a 320k -movflags +faststart out/second-meter-120fps.mp4
-          ffmpeg -i out/second-meter-120fps.mp4 -vf fps=60 -c:v libx264 -crf 18 \
-            -preset slow -pix_fmt yuv420p -c:a copy -movflags +faststart out/second-meter-60fps.mp4
-      - uses: actions/upload-artifact@v4
+            -c:v copy -c:a aac -b:a 320k -movflags +faststart out/second-meter.mp4
+      - uses: actions/upload-artifact@v7
         with:
           name: final-video
-          path: out/second-meter-*fps.mp4
+          path: out/second-meter.mp4
+          if-no-files-found: error

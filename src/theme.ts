@@ -1,4 +1,10 @@
-export const VIDEO = { width: 1440, height: 2560, fps: 120 } as const;
+declare const process: { env: Record<string, string | undefined> };
+
+export const VIDEO = {
+  width: 1440,
+  height: 2560,
+  fps: Number(process.env.REMOTION_FPS || 120),
+};
 
 export const COLORS = {
   obsidian: "#07080C",
